@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Quête du Dragon Ronchon</title>
+<style>
+  :root{
+    --bg:#05050f; --panel:#0c0c1e; --gold:#ffd23f; --cyan:#4de8e8;
+    --red:#ff4066; --green:#54e08a; --text:#f4f4f4; --dim:#9aa0b8;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--bg); color:var(--text);
+    font-family:"Courier New",Courier,monospace; font-weight:bold;}
+  body{display:flex; justify-content:center; padding:14px;}
+
+  /* ---- effet CRT ---- */
+  #crt{position:fixed; inset:0; pointer-events:none; z-index:50;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,10,.55) 100%);}
+
+  #game{width:100%; max-width:760px;}
+
+  h1.title{color:var(--gold); text-align:center; font-size:26px;
+    letter-spacing:3px; text-transform:uppercase;
+    text-shadow:3px 3px 0 #7a2410; margin:8px 0 2px;}
+  .subtitle{text-align:center; color:var(--cyan); font-size:13px;
+    letter-spacing:2px; margin-bottom:10px;}
+
+  /* ---- HUD ---- */
+  #hud{display:none; flex-wrap:wrap; gap:8px 18px; align-items:center;
+    background:var(--panel); border:3px solid var(--gold);
+    box-shadow:0 0 0 3px #000, inset 0 0 0 2px #000;
+    padding:8px 12px; margin-bottom:10px; font-size:14px;}
+  #hud .hearts{color:var(--red); letter-spacing:2px; font-size:16px;}
+  #hud .lvl{color:var(--cyan);}
+  #hud .gold{color:var(--gold);}
+  #xpwrap{flex:1; min-width:120px; height:12px; border:2px solid var(--cyan);
+    background:#000; position:relative;}
+  #xpbar{height:100%; width:0%; background:var(--cyan);}
+  #mana{color:#b06ae0;}
+
+  /* ---- Scène ---- */
+  #scene{position:relative; background:#000; border:3px solid var(--gold);
+    box-shadow:0 0 0 3px #000; margin-bottom:10px; min-height:200px;
+    display:flex; align-items:center; justify-content:center; overflow:hidden;}
+  #scene svg{display:block; width:100%; height:auto; max-height:300px;
+    image-rendering:pixelated;}
+  #dice{position:absolute; top:10px; right:10px; width:64px; height:64px;
+    background:#fff; color:#000; border:4px solid #000;
+    box-shadow:0 0 0 3px var(--gold); display:none; align-items:center;
+    justify-content:center; font-size:34px; z-index:5;}
+  #fightbar{position:absolute; left:10px; top:10px; right:90px;
+    background:rgba(0,0,0,.75); border:2px solid var(--red);
+    padding:5px 8px; font-size:13px; color:#fff; display:none; z-index:5;}
+  #fightbar .ebar{color:var(--red); letter-spacing:1px;}
+
+  /* ---- Boîte de texte ---- */
+  #textbox{background:var(--panel); border:3px solid var(--cyan);
+    box-shadow:0 0 0 3px #000, inset 0 0 0 2px #000;
+    padding:14px 16px; min-height:110px; margin-bottom:10px;
+    font-size:15px; line-height:1.55; cursor:pointer; white-space:pre-wrap;}
+  #text .cursor{display:inline-block; animation:blink .7s steps(1) infinite;}
+  @keyframes blink{50%{opacity:0;}}
+
+  /* ---- Choix ---- */
+  #choices{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  #choices.one{grid-template-columns:1fr;}
+  button.choice{font-family:inherit; font-weight:bold; font-size:15px;
+    background:#10102a; color:var(--text); border:3px solid var(--gold);
+    box-shadow:0 4px 0 #000; padding:12px 10px; cursor:pointer;
+    text-align:left; transition:transform .05s;}
+  button.choice:hover, button.choice:focus-visible{background:#1c1c40;
+    color:var(--gold); outline:2px solid var(--cyan);}
+  button.choice:active{transform:translateY(3px); box-shadow:0 1px 0 #000;}
+  button.choice:disabled{opacity:.45; cursor:not-allowed;}
+  button.choice small{display:block; color:var(--dim); font-weight:normal;
+    font-size:12px;}
+
+  /* ---- Écran titre ---- */
+  #nameRow{display:none; gap:10px; margin-bottom:10px;}
+  #nameInput{flex:1; font-family:inherit; font-weight:bold; font-size:16px;
+    background:#000; color:var(--green); border:3px solid var(--green);
+    padding:10px 12px; letter-spacing:1px;}
+  #nameInput:focus{outline:2px solid var(--cyan);}
+
+  #mute{position:fixed; bottom:10px; right:10px; z-index:60;
+    background:#000; color:var(--dim); border:2px solid var(--dim);
+    font-family:inherit; font-size:12px; padding:4px 8px; cursor:pointer;}
+
+  @media (max-width:520px){
+    #choices{grid-template-columns:1fr;}
+    h1.title{font-size:20px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #text .cursor{animation:none;}
+  }
+</style>
+</head>
+<body>
+<div id="crt"></div>
+<div id="game">
+  <h1 class="title">⚔ La Quête du Dragon Ronchon ⚔</h1>
+  <div class="subtitle">~ une aventure au royaume de Brindille ~</div>
+
+  <div id="hud">
+    <span class="hearts" id="hearts"></span>
+    <span class="lvl" id="lvlTxt"></span>
+    <div id="xpwrap"><div id="xpbar"></div></div>
+    <span id="mana"></span>
+    <span class="gold" id="goldTxt"></span>
+  </div>
+
+  <div id="scene">
+    <div id="fightbar"></div>
+    <div id="dice"></div>
+  </div>
+
+  <div id="textbox"><div id="text"></div></div>
+
+  <div id="nameRow">
+    <input id="nameInput" maxlength="16" placeholder="Ton nom de héros...">
+  </div>
+
+  <div id="choices"></div>
+</div>
+<button id="mute" title="Couper le son">♪ SON : OUI</button>
+<script>
+"use strict";
+/* ================== AUDIO RÉTRO ================== */
+let AC=null, muted=false;
+function beep(freq,dur=0.08,type="square",vol=0.05,when=0){
+  if(muted) return;
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime+when, o=AC.createOscillator(), g=AC.createGain();
+    o.type=type; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+const sndClick =()=>beep(520,.05);
+const sndHit   =()=>{beep(180,.1,"sawtooth",.06);};
+const sndOuch  =()=>{beep(120,.15,"sawtooth",.06);};
+const sndCoin  =()=>{beep(880,.06); beep(1320,.09,"square",.05,.06);};
+const sndMagic =()=>{beep(660,.06); beep(990,.06,"square",.05,.06); beep(1480,.1,"square",.05,.12);};
+const sndLevel =()=>{[523,659,784,1046].forEach((f,i)=>beep(f,.12,"square",.06,i*.11));};
+const sndWin   =()=>{[392,523,659,784,1046].forEach((f,i)=>beep(f,.15,"square",.06,i*.13));};
+const sndLose  =()=>{[300,240,180,120].forEach((f,i)=>beep(f,.16,"sawtooth",.06,i*.14));};
+
+document.getElementById("mute").onclick=function(){
+  muted=!muted; this.textContent = muted ? "♪ SON : NON" : "♪ SON : OUI";
+};
+
+/* ================== PIXEL ART ================== */
+const PAL={
+  k:"#0a0a14", w:"#f4f4f4", y:"#ffd23f", o:"#ff8f2b", r:"#ff4066", R:"#b3223f",
+  g:"#54e08a", G:"#1f8a4d", D:"#0f5c33", b:"#4da6ff", B:"#204a9e", c:"#4de8e8",
+  p:"#b06ae0", P:"#5b2a8a", n:"#8a5a33", N:"#5a3a1f", s:"#c9d1e0", S:"#6b7385",
+  f:"#ffcf9e", m:"#8a8a9e", l:"#ff5722", L:"#ffb300", e:"#101018", d:"#d9c9a3",
+  t:"#3aa0ff"
+};
+
+const SPR={
+hero:[
+"....mmmm....",
+"...mmmmmm...",
+"...mffffm...",
+"...mfefef...",
+"....ffff..s.",
+"..ttttttt.s.",
+".y.ttttt..s.",
+".y.ttttt.ss.",
+"...ttttt..N.",
+"...tt.tt....",
+"...NN.NN....",
+"..NNN.NNN..."],
+village:[
+"................",
+"....R......RR...",
+"...RRR....RRRR..",
+"..RRRRR..RRRRRR.",
+"..ddddd..dddddd.",
+"..dNdyd..dyddNd.",
+"..dNdyd..dyddNd.",
+"..ddddd..dddddd.",
+"GGGGGGGGGGGGGGGG",
+"GgGGGGgGGGGgGGGG"],
+forest:[
+"......DDDD......",
+"....DDDDDDDD....",
+"...DDGDDDDGDD...",
+"..DDDDDDGDDDDD..",
+"..DGDDDDDDDDGD..",
+"...DDDDGDDDDD...",
+".....DDDDDD.....",
+".......NN.......",
+".......NN.......",
+"GGGGgGGGGGGgGGGG"],
+swamp:[
+"................",
+"....D....D......",
+"..D...D....D....",
+"BBBBBBBBBBBBBBBB",
+"BGgGBBBBBGgGBBBB",
+"BBBBBGgGBBBBBBgB",
+"BBgBBBBBBBBGgGBB",
+"BBBBBBgBBBBBBBBB",
+"NNNNNNNNNNNNNNNN"],
+cave:[
+"................",
+".......SS.......",
+".....SSSSSS.....",
+"....SSSSSSSS....",
+"...SSSkkkkSSS...",
+"..SSSSkkkkSSSS..",
+".SSSSSkkkkSSSSS.",
+"SSSSSSkkkkSSSSSS",
+"NNNNNNNNNNNNNNNN"],
+tower:[
+".......p........",
+"......ppp.......",
+".....PPPPP......",
+"......PyP.......",
+"......PPP.......",
+"......PyP.......",
+"......PPP.......",
+"......PyP.......",
+".....PPPPP......",
+"GGGGGGGGGGGGGGGG"],
+volcano:[
+".......ll.......",
+"......lLLl......",
+".....NlLLlN.....",
+"....NNNllNNN....",
+"...NNNNNNNNNN...",
+"..NNNNNNNNNNNN..",
+".NNNNNNNNNNNNNN.",
+"NNNNNNNNNNNNNNNN"],
+goblin:[
+"..g........g..",
+".gg.gggggg.gg.",
+".ggggggggggg..",
+"..gGeggggeGg..",
+"..ggggggggg...",
+"..ggrrrrrgg...",
+"...ggggggg....",
+"..nnnnnnnnn...",
+"..n.nnnnn.n...",
+"....gg.gg.....",
+"...gg...gg...."],
+blob:[
+"..............",
+"....gggggg....",
+"..gggggggggg..",
+".ggeggggggeg..",
+".gggggggggggg.",
+"gggggkkkkggggg",
+"gggggggggggggg",
+".GgggGGggggG..",
+"..G..G..G..G.."],
+bat:[
+"..............",
+".P..........P.",
+".PP...pp...PP.",
+".PPP.pppp.PPP.",
+".PPPPpepepPPPP",
+"..PPpppppppP..",
+"....pp..pp....",
+"....p....p...."],
+lizard:[
+"..............",
+"....ooo.......",
+"...ooeoo......",
+"...ooooo..o...",
+"....oooooooo..",
+"..oooooooooo..",
+".ooLLLLLLooo..",
+".oo.oo.oo.....",
+".o..o...o....."],
+dragon:[
+"......GG............",
+".....GGGG...........",
+"....GGeGGG..........",
+"....GGGGll..........",
+".....GGG............",
+"..D...GGG....D......",
+".DDD..GGGG..DDD.....",
+".DDDDGGGGGGDDDD.....",
+"..DGGGGLLGGGGD......",
+"...GGGGLLGGGGGGG....",
+"...GGGGLLGGGG..GG...",
+"....GGGGGGGG....G...",
+"....GG.GG.GG........",
+"...GGG.....GGG......"],
+merchant:[
+"....nnnn....",
+"...nnnnnn...",
+"...ffffff...",
+"...fefeff...",
+"...fNNNNf...",
+"....ffff....",
+"..pppppppp..",
+".p.pppppp.y.",
+".p.pppppp.y.",
+"...pp..pp...",
+"...NN..NN..."],
+witch:[
+".....P......",
+"....PPP.....",
+"...PPPPP....",
+".PPPPPPPPP..",
+"....ffff....",
+"...fefeff...",
+"....ffff....",
+"...pppppp...",
+"..p.pppp.n..",
+"....pppp.n..",
+"...pp..pp..."],
+wizard:[
+".....b......",
+"....byb.....",
+"...bbbbb....",
+".bbbybbbbb..",
+"....ffff....",
+"...fefeff...",
+"...wwwwww...",
+"..wwwwwwww..",
+".b.wwwwww...",
+".b.wwwwww...",
+"...ww..ww..."],
+king:[
+"...ssssss...",
+"...s.ss.s...",
+"...ffffff...",
+"...fefeff...",
+"...fwwwwf...",
+"....ffff....",
+"..rrrrrrrr..",
+".r.rryyrr.r.",
+".r.rrrrrr.r.",
+"...rr..rr...",
+"...ww..ww..."],
+troll:[
+"....SSSSSS....",
+"...SSSSSSSS...",
+"...SeSSSSeS...",
+"...SSSnnSSS...",
+"...SSSSSSSS...",
+"..SSSSSSSSSS..",
+".S.SSSSSSSS.S.",
+".S.SSSSSSSS.S.",
+"...SSS..SSS...",
+"..SSS....SSS.."],
+stump:[
+"..............",
+"....NNNNNN....",
+"...NNNNNNNN...",
+"...NeNNNNeN...",
+"...NNNnnNNN...",
+"...NNNNNNNN...",
+"...NNNNNNNN...",
+"..NNNNNNNNNN..",
+"GGGGGGGGGGGGGG"],
+chest:[
+"..............",
+"...NNNNNNNN...",
+"..NnnnnnnnnN..",
+"..NnnnyynnnN..",
+"..NNNNNNNNNN..",
+"..NnnnyynnnN..",
+"..NnnnnnnnnN..",
+"..NNNNNNNNNN.."],
+crown:[
+"..............",
+"..y...y...y...",
+"..yy.yyy.yy...",
+"..yyyyyyyyy...",
+"..yyryyybyy...",
+"..yyyyyyyyy..."]
+};
+
+/* Dessine une scène : ciel + sol + sprite centré, en SVG net (crispEdges) */
+function setScene(grid, opts){
+  opts = opts || {};
+  const sky = opts.sky || "#0d1030", ground = opts.ground || "#1f8a4d";
+  const rows = grid, gh = rows.length;
+  let gw = 0; rows.forEach(r=>{ if(r.length>gw) gw=r.length; });
+  const W=34, H=16;                       // taille de la scène en "pixels"
+  const ox=Math.floor((W-gw)/2), oy=H-gh-1;
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
+  svg+='<rect width="'+W+'" height="'+H+'" fill="'+sky+'"/>';
+  svg+='<rect y="'+(H-2)+'" width="'+W+'" height="2" fill="'+ground+'"/>';
+  if(!opts.noStars){
+    [[3,2],[8,4],[15,1],[22,3],[28,2],[31,5],[5,6]].forEach(function(s){
+      svg+='<rect x="'+s[0]+'" y="'+s[1]+'" width="0.5" height="0.5" fill="#ffffff" opacity="0.7"/>';
+    });
+  }
+  for(let y=0;y<gh;y++){
+    for(let x=0;x<rows[y].length;x++){
+      const ch=rows[y][x];
+      if(ch!=="." && PAL[ch]){
+        svg+='<rect x="'+(ox+x)+'" y="'+(oy+y)+'" width="1" height="1" fill="'+PAL[ch]+'"/>';
+      }
+    }
+  }
+  svg+="</svg>";
+  const sc=document.getElementById("scene");
+  sc.querySelectorAll("svg").forEach(function(n){n.remove();});
+  sc.insertAdjacentHTML("beforeend", svg);
+}
+
+/* ================== ÉTAT DU JEU ================== */
+const XP_LVL=[0,20,45,75,110];            // seuils des niveaux 1→5
+let S=null;
+function newState(){
+  return { name:"Héros", lvl:1, xp:0, maxHp:20, hp:20, gold:15,
+    mana:0, maxMana:0, sword:2, swordName:"Épée en bois",
+    inv:{potion:1, champignons:0}, flags:{} };
+}
+
+const $=function(id){return document.getElementById(id);};
+
+function hud(){
+  $("hud").style.display="flex";
+  const full=Math.ceil(S.hp/5), max=Math.ceil(S.maxHp/5);
+  let h=""; for(let i=0;i<max;i++) h+= i<full ? "♥" : "♡";
+  $("hearts").textContent=h+"  "+S.hp+"/"+S.maxHp;
+  $("lvlTxt").textContent="NIV "+S.lvl;
+  const cur=S.xp-XP_LVL[S.lvl-1];
+  const need=(S.lvl>=5)?1:(XP_LVL[S.lvl]-XP_LVL[S.lvl-1]);
+  $("xpbar").style.width=(S.lvl>=5?100:Math.min(100,Math.round(cur/need*100)))+"%";
+  $("mana").textContent = S.maxMana>0 ? "✨"+S.mana+"/"+S.maxMana : "";
+  $("goldTxt").textContent="⛃ "+S.gold+" or";
+}
+
+function gainXp(n){
+  S.xp+=n;
+  while(S.lvl<5 && S.xp>=XP_LVL[S.lvl]){
+    S.lvl++; S.maxHp+=5; S.hp=S.maxHp;
+    if(S.maxMana>0) S.mana=S.maxMana;
+    sndLevel();
+    queue.push("⭐ NIVEAU "+S.lvl+" ! Tu te sens plus fort ! (PV max +5, soins complets)");
+  }
+  hud();
+}
+let queue=[];  // messages en attente (niveaux gagnés, etc.)
+function flushQueue(){ const q=queue.join("\n"); queue=[]; return q?("\n\n"+q):""; }
+
+/* ================== TEXTE MACHINE À ÉCRIRE ================== */
+let typing=null;
+function say(txt, choices, instant){
+  const el=$("text");
+  if(typing){ clearInterval(typing); typing=null; }
+  $("choices").innerHTML="";
+  const speed = 14;
+  if(instant){
+    el.textContent=txt; showChoices(choices); return;
+  }
+  let i=0; el.textContent="";
+  const cur=document.createElement("span");
+  cur.className="cursor"; cur.textContent="▌";
+  el.appendChild(cur);
+  typing=setInterval(function(){
+    i+=2;
+    el.childNodes[0].textContent=txt.slice(0,i);
+    if(i>=txt.length){
+      clearInterval(typing); typing=null; cur.remove();
+      el.textContent=txt; showChoices(choices);
+    }
+  },speed);
+  el.insertBefore(document.createTextNode(""),cur);
+  $("textbox").onclick=function(){
+    if(typing){ clearInterval(typing); typing=null;
+      el.textContent=txt; showChoices(choices); }
+  };
+}
+function showChoices(list){
+  const c=$("choices");
+  c.innerHTML=""; c.classList.toggle("one",(list||[]).length===1);
+  (list||[]).forEach(function(ch){
+    const b=document.createElement("button");
+    b.className="choice";
+    b.innerHTML=ch.label+(ch.sub?"<small>"+ch.sub+"</small>":"");
+    if(ch.disabled) b.disabled=true;
+    b.onclick=function(){ sndClick(); ch.fn(); };
+    c.appendChild(b);
+  });
+}
+
+/* ================== DÉ ANIMÉ ================== */
+function rollDice(cb){
+  const d=$("dice"); d.style.display="flex";
+  let n=0, ticks=0;
+  const iv=setInterval(function(){
+    n=1+Math.floor(Math.random()*6);
+    d.textContent=n; beep(300+n*60,.03,"square",.03);
+    if(++ticks>=9){
+      clearInterval(iv);
+      setTimeout(function(){ d.style.display="none"; cb(n); },550);
+    }
+  },80);
+}
+const rnd=function(n){return Math.floor(Math.random()*n);};
+
+/* ================== MOTEUR DE COMBAT ================== */
+let C=null;
+function eBar(){
+  const fb=$("fightbar"); fb.style.display="block";
+  const pct=Math.max(0,C.hp/C.e.hp);
+  const blocks=Math.round(pct*10);
+  fb.innerHTML=C.e.name+" — <span class='ebar'>"+
+    "█".repeat(blocks)+"░".repeat(10-blocks)+"</span> "+Math.max(0,C.hp)+" PV";
+}
+function startCombat(key,onWin){
+  const e=ENEMIES[key];
+  C={e:e, hp:e.hp, ruseUsed:false, turn:0, onWin:onWin, key:key};
+  setScene(e.spr, e.scene); eBar();
+  say(e.intro, [{label:"⚔ EN GARDE !", fn:fightMenu}]);
+}
+function fightMenu(msg){
+  eBar();
+  const opts=[
+    {label:"⚔ Attaquer", sub:S.swordName, fn:doAttack},
+    {label:"✨ Magie", sub:S.maxMana? "Zap Étincelant ("+S.mana+" restants)":"Tu ne connais pas de sort",
+      disabled:(!S.maxMana||S.mana<1), fn:doMagic},
+    {label:"🧠 Ruse", sub:C.ruseUsed?"Déjà tenté !":"Trouve son point faible",
+      disabled:C.ruseUsed, fn:doRuse},
+    {label:"🧪 Potion ("+(S.inv.potion||0)+")", sub:"+10 PV",
+      disabled:!(S.inv.potion>0)||S.hp>=S.maxHp, fn:doPotion}
+  ];
+  if(!C.e.boss) opts.push({label:"🏃 Fuir", sub:"Retour à la carte", fn:doFlee});
+  else opts.push({label:"🏃 Fuir", sub:"Impossible : Grumpf bloque la sortie !", disabled:true, fn:function(){}});
+  say(msg||("Que fais-tu face à "+C.e.name+" ?"), opts, !!msg);
+}
+function doAttack(){
+  say("Tu brandis ton arme... le dé roule !",[]);
+  rollDice(function(n){
+    const dmg=S.sword+n+(S.lvl-1);
+    C.hp-=dmg; sndHit(); eBar();
+    let t="🎲 "+n+" ! Ton coup fait "+dmg+" dégâts !";
+    if(n===6) t+=" COUP CRITIQUE DE LA MORT QUI TUE ! (enfin, presque)";
+    if(n===1) t+=" Bof... tu as surtout coiffé le monstre.";
+    afterPlayer(t);
+  });
+}
+function doMagic(){
+  S.mana--; hud(); sndMagic();
+  const dmg=9+rnd(4); C.hp-=dmg; eBar();
+  afterPlayer("✨ ZAP ÉTINCELANT ! Des éclairs multicolores jaillissent de tes doigts : "
+    +dmg+" dégâts ! Ça sent le poil grillé.");
+}
+function doRuse(){
+  C.ruseUsed=true;
+  const r=C.e.ruse;
+  const opts=r.opts.map(function(o,i){
+    return {label:o, fn:function(){
+      if(i===r.ok){
+        C.hp-=10; sndMagic(); eBar();
+        afterPlayer("🧠 BIEN JOUÉ ! "+r.win+" (10 dégâts !)");
+      }else{
+        sndOuch();
+        enemyTurn("❌ Raté ! "+r.fail+"\n\n");
+      }
+    }};
+  });
+  say("🧠 RUSE — "+r.q, opts);
+}
+function doPotion(){
+  S.inv.potion--; S.hp=Math.min(S.maxHp,S.hp+10); hud(); sndCoin();
+  enemyTurn("🧪 Glou glou... +10 PV ! Ça a un goût de fraise et de courage.\n\n");
+}
+function doFlee(){
+  $("fightbar").style.display="none";
+  say("🏃 Tu détales en criant « CHAAAARGE... dans l'autre sens ! »\nLe monstre hausse les épaules.",
+    [{label:"🗺 Retour à la carte", fn:goMap}]);
+}
+function afterPlayer(t){
+  if(C.hp<=0){ winCombat(t); } else { enemyTurn(t+"\n\n"); }
+}
+function enemyTurn(prefix){
+  C.turn++;
+  let atk=C.e.atk+rnd(3), msg;
+  if(C.e.boss && C.turn%2===0){
+    msg="🔥 Grumpf inspire un grand coup et crache un TORRENT DE FLAMMES !\n"+
+        "🛡 Ton Bouclier Anti-Flammes absorbe tout ! Il fait juste un peu chaud aux oreilles. (0 dégât)";
+    atk=0;
+  }else{
+    msg=C.e.attacks[rnd(C.e.attacks.length)]+" (-"+atk+" PV)";
+  }
+  S.hp-=atk; hud(); if(atk>0) sndOuch();
+  if(S.hp<=0){ heroDown(prefix+msg); return; }
+  fightMenu(prefix+msg+"\n\nÀ toi de jouer !");
+}
+function winCombat(t){
+  $("fightbar").style.display="none"; sndWin();
+  S.gold+=C.e.gold; gainXp(C.e.xp); hud();
+  const gains="\n\n🏆 VICTOIRE ! +"+C.e.xp+" XP"+(C.e.gold?", +"+C.e.gold+" pièces d'or":"")+" !";
+  const onWin=C.onWin;
+  say(t+gains+"\n"+C.e.outro+flushQueue(),
+    [{label:"▶ Continuer", fn:onWin}]);
+  C=null;
+}
+function heroDown(t){
+  $("fightbar").style.display="none"; sndLose(); C=null;
+  S.hp=S.maxHp; const tax=Math.min(5,S.gold); S.gold-=tax; hud();
+  say(t+"\n\n💫 Tu vois des petits oiseaux... Tout devient noir...\n\n"+
+    "Tu te réveilles à l'auberge de Brindille ! Gérard t'a ramené sur sa brouette "+
+    "(frais de transport : "+tax+" or). Tatie Framboise t'a soigné avec sa soupe magique. "+
+    "PV restaurés !",
+    [{label:"🏘 Reprendre l'aventure au village", fn:goVillage}]);
+}
+
+/* ================== BESTIAIRE ================== */
+const ENEMIES={
+goblin:{ name:"Gribouille le Gobelin Farceur", hp:12, atk:3, xp:10, gold:8,
+  spr:SPR.goblin, scene:{sky:"#0a1a0f", ground:"#0f5c33"},
+  intro:"Un gobelin vert bondit d'un buisson en agitant... une chaussette ?\n\n"+
+    "« HALTE ! Je suis GRIBOUILLE, terreur de cette forêt ! Prépare-toi à être "+
+    "CHATOUILLÉ jusqu'à la reddition ! »",
+  attacks:[
+    "Gribouille te lance sa chaussette qui pue ! Beurk !",
+    "Gribouille te chatouille les côtes avec une plume !",
+    "Gribouille te fait une grimace TERRIFIANTE... et te mord le genou !"],
+  ruse:{ q:"Quel est le point faible d'un gobelin farceur ?",
+    opts:["Les chatouilles sous les bras","Les problèmes de maths","L'odeur du fromage"],
+    ok:0, win:"Tu le chatouilles sous les bras : il rit tellement qu'il en pleure et baisse sa garde !",
+    fail:"Gribouille ADORE le fromage et les maths. Il en profite pour t'attaquer !"},
+  outro:"Gribouille s'enfuit en pleurnichant : « Même pas drôle ! Je le dirai à ma mamie ! »"},
+gobelin2:{ name:"Le cousin de Gribouille", hp:12, atk:3, xp:6, gold:6,
+  spr:SPR.goblin, scene:{sky:"#0a1a0f", ground:"#0f5c33"},
+  intro:"Un autre gobelin surgit : « Tu as embêté mon cousin ! VENGEANCE ! "+
+    "...C'est quoi ton prénom déjà ? »",
+  attacks:[
+    "Il te jette une poignée de glands !",
+    "Il te tire la langue ET les cheveux !",
+    "Il t'écrase le pied en criant « OUPS PARDON ! »"],
+  ruse:{ q:"Comment déstabiliser un gobelin vexé ?",
+    opts:["Lui offrir un câlin","Lui dire que son cousin est plus drôle que lui","Compter jusqu'à 10"],
+    ok:1, win:"« QUOI ?! Plus drôle que MOI ?! » Il est tellement vexé qu'il trébuche sur ses lacets !",
+    fail:"Il déteste les câlins et sait compter jusqu'à 12. Raté !"},
+  outro:"Il repart en grommelant : « De toute façon, j'avais piscine. »"},
+blob:{ name:"Le Blob Gluant", hp:16, atk:3, xp:12, gold:8,
+  spr:SPR.blob, scene:{sky:"#101828", ground:"#204a9e"},
+  intro:"Une énorme masse verte et gluante sort du marais avec un bruit de ventouse : "+
+    "SPLORTCH !\n\n« Blblblblb ! » (traduction : « Mes champignons ! Pas toucher ! »)",
+  attacks:[
+    "Le Blob t'éclabousse de gelée verte ! C'est froid et ça colle !",
+    "Le Blob te fait un câlin gluant. C'est... très gluant.",
+    "Le Blob rebondit sur ta tête ! SPLOTCH !"],
+  ruse:{ q:"Comment ralentir un blob tout gluant ?",
+    opts:["Lui raconter une blague","Lui jeter du sable dessus","Lui demander l'heure"],
+    ok:1, win:"Couvert de sable, le Blob devient tout rugueux et grince comme une vieille porte !",
+    fail:"Le Blob n'a ni oreilles ni montre. Il te regarde d'un air gluant."},
+  outro:"Le Blob se dégonfle comme un ballon triste : « blblbl... » et replonge dans la vase."},
+bat:{ name:"Écholine la Chauve-Souris Géante", hp:14, atk:4, xp:12, gold:8,
+  spr:SPR.bat, scene:{sky:"#08080f", ground:"#3a3a4a", noStars:false},
+  intro:"CUI-CUI-CUIIII ! Une chauve-souris GÉANTE descend du plafond en spirale !\n\n"+
+    "Elle a l'air de très mauvaise humeur. On l'a réveillée pendant sa sieste (qui dure le jour entier).",
+  attacks:[
+    "Écholine te fonce dessus en poussant un cri suraigu ! Tes oreilles sifflent !",
+    "Écholine te décoiffe avec ses grandes ailes !",
+    "Écholine te pince le nez avec ses petites pattes !"],
+  ruse:{ q:"Écholine se repère grâce aux sons. Que fais-tu ?",
+    opts:["Je crie très fort pour lui faire peur","Je chante une berceuse","Je reste parfaitement silencieux et j'attaque par surprise"],
+    ok:2, win:"Sans un bruit, tu deviens invisible pour elle ! Elle fonce dans une stalactite : BONK !",
+    fail:"Le bruit l'aide à te repérer encore mieux ! Elle fonce droit sur toi !"},
+  outro:"Écholine remonte se pendre au plafond en bougonnant : « cui. » (traduction : « pff. »)"},
+lizard:{ name:"Bernard le Lézard Grognon", hp:22, atk:4, xp:15, gold:10,
+  spr:SPR.lizard, scene:{sky:"#1a0a05", ground:"#5a3a1f"},
+  intro:"Un gros lézard orange bloque l'entrée du volcan, les bras croisés.\n\n"+
+    "« C'est pourquoi ? Le patron ne reçoit pas. Il est RONCHON aujourd'hui. "+
+    "Enfin, comme tous les jours. Allez, ouste ! »",
+  attacks:[
+    "Bernard te fouette avec sa queue ! CLAC !",
+    "Bernard te souffle de l'air brûlant au visage ! On dirait un sèche-cheveux géant !",
+    "Bernard te marche sur les pieds. Il est LOURD."],
+  ruse:{ q:"Bernard adore la chaleur du volcan. Comment le distraire ?",
+    opts:["Lui montrer un glaçon","Lui proposer une couverture","Allumer un feu de camp"],
+    ok:0, win:"« UN GLAÇON ?! AU SECOURS ! C'EST FROID ! » Bernard panique et se cogne contre le mur !",
+    fail:"Bernard adore les couvertures et les feux de camp. Il te remercie... puis attaque."},
+  outro:"Bernard s'écarte en soupirant : « Bon, d'accord, passe. Mais le patron va être ENCORE plus ronchon. »"},
+dragon:{ name:"GRUMPF le Dragon Ronchon", hp:45, atk:5, xp:30, gold:0, boss:true,
+  spr:SPR.dragon, scene:{sky:"#1a0505", ground:"#b3223f", noStars:true},
+  intro:"La montagne tremble. Une silhouette ÉNORME se dresse dans la lave rougeoyante...\n\n"+
+    "GRUMPF ! Le dragon porte la couronne du roi sur la tête. Elle est beaucoup trop petite "+
+    "pour lui, ça lui fait comme un mini chapeau ridicule.\n\n"+
+    "« QUOI ENCORE ?! On ne peut plus voler tranquillement une couronne sans qu'un héros "+
+    "débarque ! ELLE EST À MOI ! ELLE BRILLE ! GRRRRR ! »",
+  attacks:[
+    "Grumpf te donne un coup de griffe GIGANTESQUE !",
+    "Grumpf te fouette avec sa queue ! Tu voles à travers la salle !",
+    "Grumpf te MARCHE dessus (à moitié, heureusement) !"],
+  ruse:{ q:"Grumpf est le dragon le plus ronchon du royaume. Qu'est-ce qui le déstabilise le plus ?",
+    opts:["Une insulte bien sentie","Un compliment sincère","Un seau d'eau"],
+    ok:1, win:"« Tes écailles sont magnifiques, Grumpf. » Le dragon rougit, bafouille « euh... merci... "+
+      "PERSONNE ne me dit jamais ça... » et en oublie de se défendre !",
+    fail:"Grumpf reçoit des insultes et des seaux d'eau tous les jours. Ça le rend juste PLUS ronchon !"},
+  outro:"Grumpf s'effondre dans un nuage de fumée : « Bon... d'accord... reprends-la, ta couronne. "+
+    "De toute façon elle me serrait la tête. »"}
+};
+
+/* ================== CARTE DU MONDE ================== */
+function done(k){ return !!S.flags[k]; }
+function goMap(){
+  setScene(SPR.hero,{sky:"#0d1030"});
+  const canVolcano = S.inv.cle && S.inv.bouclier;
+  say("🗺 CARTE DU ROYAUME DE BRINDILLE\n\nOù vas-tu, "+S.name+" ?",[
+    {label:"🏘 Village de Brindille", sub:"Boutique, auberge, roi paniqué", fn:goVillage},
+    {label:"🌲 Forêt des Chatouilles"+(done("f_goblin")?" ✓":""), sub:"Ça gratouille là-dedans", fn:goForest},
+    {label:"🐸 Marais Gluant"+(done("s_witch")?" ✓":""), sub:"Sploutch sploutch", fn:goSwamp},
+    {label:"🦇 Grotte aux Échos"+(done("c_chest")?" ✓":""), sub:"...chos ...chos ...chos", fn:goCave},
+    {label:"🧙 Tour du Magicien Barnabé"+(done("t_wand")?" ✓":""), sub:"Attention aux étincelles", fn:goTower},
+    {label: canVolcano ? "🌋 Volcan de Grumpf" : "🔒 Volcan de Grumpf",
+      sub: canVolcano ? "L'heure du DRAGON a sonné !" : "Il faut la Clé de Lave ET le Bouclier Anti-Flammes",
+      disabled:!canVolcano, fn:goVolcano},
+    {label:"🎒 Inventaire", sub:"Tes trésors", fn:goInventory}
+  ], true);
+}
+function goInventory(){
+  const it=[];
+  it.push("⚔ "+S.swordName+" (dégâts de base : "+S.sword+")");
+  if(S.inv.potion) it.push("🧪 Potion de fraise ×"+S.inv.potion+" (+10 PV)");
+  if(S.inv.champignons) it.push("🍄 Champignon rigoleur ×"+S.inv.champignons+" (ils gloussent dans ton sac)");
+  if(S.maxMana) it.push("✨ Sort « Zap Étincelant » ("+S.mana+"/"+S.maxMana+" étincelles)");
+  if(S.inv.bouclier) it.push("🛡 Bouclier Anti-Flammes (garanti 3000 °C, dit l'étiquette)");
+  if(S.inv.cle) it.push("🗝 Clé de Lave (elle est tiède)");
+  if(S.inv.chapeau) it.push("🎩 Chapeau Rigolo (ne sert à rien, mais quelle classe !)");
+  say("🎒 INVENTAIRE DE "+S.name.toUpperCase()+"\n\n"+it.join("\n"),
+    [{label:"🗺 Retour à la carte", fn:goMap}], true);
+}
+
+/* ================== VILLAGE ================== */
+function goVillage(){
+  setScene(SPR.village,{sky:"#0d1030"});
+  const first=!S.flags.v_king;
+  if(first){ S.flags.v_king=true;
+    setScene(SPR.king,{sky:"#0d1030"});
+    say("Le roi Bouton III accourt vers toi, un chapeau en papier journal sur la tête.\n\n"+
+      "« "+S.name+" ! Enfin un héros ! Le dragon GRUMPF a volé ma couronne pendant ma sieste ! "+
+      "Regarde-moi : un roi avec un chapeau en PAPIER ! C'est la honte du royaume !\n\n"+
+      "Son volcan est fermé par une porte magique : il te faudra la CLÉ DE LAVE, cachée quelque "+
+      "part dans la Grotte aux Échos, et un BOUCLIER ANTI-FLAMMES, sinon tu finiras en héros grillé. "+
+      "Va, explore, deviens fort... et ramène-moi ma couronne ! »",
+      [{label:"▶ « À vos ordres, Majesté Papier ! »", fn:goVillage}]);
+    return;
+  }
+  say("🏘 VILLAGE DE BRINDILLE\n\nDes poules picorent tranquillement. Le roi t'observe depuis "+
+    "son balcon en ajustant son chapeau en papier. Que fais-tu ?",[
+    {label:"🛒 Boutique de Gérard", sub:"« Bazar & Bric-à-brac »", fn:goShop},
+    {label:"🛏 Auberge de Tatie Framboise", sub:"Dormir : 5 or — soins complets", fn:goInn},
+    {label:"🗺 Retour à la carte", fn:goMap}
+  ], true);
+}
+function goShop(){
+  setScene(SPR.merchant,{sky:"#0d1030"});
+  const opts=[];
+  opts.push({label:"🧪 Potion de fraise — 8 or", sub:"+10 PV en combat",
+    disabled:S.gold<8, fn:function(){ S.gold-=8; S.inv.potion=(S.inv.potion||0)+1; sndCoin(); hud();
+      say("« Excellent choix ! Cueillie à la main par ma grand-mère. Enfin, par sa chèvre. »",
+        [{label:"◀ Retour boutique", fn:goShop}]); }});
+  if(!S.flags.epee) opts.push({label:"⚔ Épée de Fer — 25 or", sub:"Dégâts de base : 2 → 5",
+    disabled:S.gold<25, fn:function(){ S.gold-=25; S.flags.epee=true; S.sword=5;
+      S.swordName="Épée de Fer"; sndCoin(); hud();
+      say("« Forgée par mon oncle ! Bon, il est boulanger, mais il se débrouille. "+
+        "Elle coupe même le pain très dur ! »",
+        [{label:"◀ Retour boutique", fn:goShop}]); }});
+  if(!S.inv.bouclier) opts.push({label:"🛡 Bouclier Anti-Flammes — 45 or", sub:"INDISPENSABLE contre les dragons",
+    disabled:S.gold<45, fn:function(){ S.gold-=45; S.inv.bouclier=true; sndCoin(); hud();
+      say("« Ahh, l'article des héros ! Garanti 3000 °C. Testé sur mon barbecue. "+
+        "Le barbecue va bien, merci de demander. »",
+        [{label:"◀ Retour boutique", fn:goShop}]); }});
+  if(!S.inv.chapeau) opts.push({label:"🎩 Chapeau Rigolo — 5 or", sub:"Ne sert absolument à rien",
+    disabled:S.gold<5, fn:function(){ S.gold-=5; S.inv.chapeau=true; sndCoin(); hud();
+      say("« Il ne sert à RIEN, je préfère être honnête. Mais quelle classe ! "+
+        "Vendu avec la plume d'un pigeon célèbre. »",
+        [{label:"◀ Retour boutique", fn:goShop}]); }});
+  opts.push({label:"◀ Sortir de la boutique", fn:goVillage});
+  say("🛒 « Bienvenue chez GÉRARD, BAZAR & BRIC-À-BRAC ! Tout est garanti presque neuf ! »\n\n"+
+    "Tu as "+S.gold+" pièces d'or.", opts, true);
+}
+function goInn(){
+  setScene(SPR.village,{sky:"#050518"});
+  if(S.hp>=S.maxHp && S.mana>=S.maxMana){
+    say("Tatie Framboise te pince la joue : « Mais tu pètes la forme, mon canard ! "+
+      "Reviens quand tu seras cabossé. »",
+      [{label:"◀ Retour au village", fn:goVillage}], true);
+    return;
+  }
+  const paid = S.gold>=5;
+  if(paid){ S.gold-=5; } // sinon, crédit gratuit de Tatie
+  S.hp=S.maxHp; S.mana=S.maxMana; hud(); sndCoin();
+  say("😴 Ronpich... Ronpich...\n\nTu dors comme un loir sous une couette qui sent la framboise. "+
+    "Au réveil : PV et étincelles au maximum !"+
+    (paid?"":"\n(Tatie t'a fait crédit : « Tu me paieras en câlins, mon canard. »)"),
+    [{label:"◀ Retour au village", fn:goVillage}]);
+}
+
+/* ================== FORÊT DES CHATOUILLES ================== */
+function goForest(){
+  setScene(SPR.forest,{sky:"#0a1a0f"});
+  if(!S.flags.f_stump){
+    setScene(SPR.stump,{sky:"#0a1a0f"});
+    say("🌲 FORÊT DES CHATOUILLES\n\nLes feuilles gloussent quand le vent passe. Soudain, une vieille "+
+      "souche ouvre deux grands yeux !\n\n« HALTE, petit humain ! Je suis la SOUCHE SAVANTE. "+
+      "Réponds à mon énigme ou subis... LA GRANDE CHATOUILLE !\n\n"+
+      "Qu'est-ce qui a un tronc, des branches, mais ne part jamais en voyage ? »",[
+      {label:"Un éléphant", fn:function(){ stumpFail(); }},
+      {label:"Un arbre", fn:function(){ S.flags.f_stump=true; S.gold+=5; sndCoin(); gainXp(6); hud();
+        say("« BRAVO ! Un arbre, évidemment ! Ses valises sont toujours trop lourdes, hé hé. »\n\n"+
+          "La souche te tend 5 pièces d'or avec une racine. +6 XP !"+flushQueue(),
+          [{label:"▶ Continuer", fn:goForest}]); }},
+      {label:"Mon tonton Marcel", fn:function(){ stumpFail(); }}
+    ]);
+    return;
+  }
+  if(!S.flags.f_goblin){
+    startCombat("goblin",function(){ S.flags.f_goblin=true;
+      S.inv.potion=(S.inv.potion||0)+1; hud();
+      say("En fouillant le buisson de Gribouille, tu trouves une POTION DE FRAISE ! "+
+        "(Et trois chaussettes que tu laisses poliment sur place.)",
+        [{label:"🗺 Retour à la carte", fn:goMap}]);
+    });
+    return;
+  }
+  say("🌲 La forêt est calme... enfin presque. Des ricanements de gobelins résonnent au loin.",[
+    {label:"⚔ Chercher la bagarre", sub:"XP et or à gagner", fn:function(){
+      startCombat("gobelin2", goMap); }},
+    {label:"🗺 Retour à la carte", fn:goMap}
+  ], true);
+}
+function stumpFail(){
+  S.hp=Math.max(1,S.hp-2); hud(); sndOuch();
+  say("« FAUX ! » La souche déploie mille brindilles et te chatouille sans pitié ! "+
+    "(-2 PV, et tu as ri pendant 3 minutes)\n\nElle te laisse une seconde chance.",
+    [{label:"▶ Réessayer", fn:function(){ S.flags.f_stump=false; goForest(); }}]);
+  S.flags.f_stump=true; // évite la boucle : on repose la question au retour
+}
+
+/* ================== MARAIS GLUANT ================== */
+function goSwamp(){
+  setScene(SPR.swamp,{sky:"#101828"});
+  if(!S.flags.s_pads){
+    say("🐸 MARAIS GLUANT\n\nSploutch. Sploutch. Pour traverser, il faut sauter sur UN des trois "+
+      "nénuphars géants :\n\n• Celui de GAUCHE ronfle bruyamment.\n• Celui du MILIEU a de grandes "+
+      "dents pointues.\n• Celui de DROITE porte un petit chapeau.\n\nLequel choisis-tu ?",[
+      {label:"⬅ Gauche (le ronfleur)", fn:function(){ padFail("C'était un HIPPOPOTAME qui faisait la sieste ! "+
+        "Il te catapulte d'un coup de derrière ! SPLOTCH dans la vase !"); }},
+      {label:"⬆ Milieu (le denté)", fn:function(){ padFail("Les nénuphars n'ont PAS de dents ! C'était un crocodile "+
+        "déguisé ! Tu t'échappes de justesse en pataugeant !"); }},
+      {label:"➡ Droite (le chapeauté)", fn:function(){ S.flags.s_pads=true; gainXp(6);
+        say("HOP ! Le nénuphar est solide ! (Le chapeau appartient à une grenouille très élégante "+
+          "qui te salue : « Coâ-lité, jeune héros ! ») +6 XP !"+flushQueue(),
+          [{label:"▶ Continuer", fn:goSwamp}]); }}
+    ]);
+    return;
+  }
+  if(!S.flags.s_blob){
+    say("De l'autre côté, tu aperçois des CHAMPIGNONS RIGOLEURS qui gloussent doucement... "+
+      "Mais quelque chose de gros et de gluant les surveille.",[
+      {label:"▶ Approcher des champignons", fn:function(){ startCombat("blob", function(){
+        S.flags.s_blob=true; S.inv.champignons=3; hud();
+        say("Tu cueilles 3 CHAMPIGNONS RIGOLEURS ! Ils gloussent : « hihihi, ça chatouille ! »",
+          [{label:"▶ Continuer", fn:goSwamp}]); }); }},
+      {label:"🗺 Retour à la carte", fn:goMap}
+    ], true);
+    return;
+  }
+  if(!S.flags.s_witch){
+    setScene(SPR.witch,{sky:"#101828"});
+    say("Une cabane sur pilotis apparaît dans la brume. La sorcière JOSIANE en sort, "+
+      "un chat sur l'épaule (le chat a l'air blasé).\n\n« Tiens tiens... des champignons rigoleurs ! "+
+      "J'en ai besoin pour ma soupe de bonne humeur. Donne-les-moi et je te préparerai mon "+
+      "ÉLIXIR DE COSTAUD, foi de Josiane ! »",[
+      {label:"🍄 Donner les 3 champignons", fn:function(){ S.flags.s_witch=true;
+        S.inv.champignons=0; S.maxHp+=5; S.hp=S.maxHp; hud(); sndLevel();
+        say("Josiane touille, marmonne, ajoute une plume de canard...\n\n« Bois, mon petit ! »\n\n"+
+          "GLOUPS ! Tu te sens PLUS COSTAUD ! (+5 PV MAX, soins complets !)\n\n"+
+          "« Un conseil gratuit : le dragon Grumpf est ronchon parce que personne n'est jamais "+
+          "gentil avec lui. Médite ça, jeune héros... »",
+          [{label:"🗺 Retour à la carte", fn:goMap}]); }},
+      {label:"🗺 « Euh, plus tard ! » (retour carte)", fn:goMap}
+    ]);
+    return;
+  }
+  say("🐸 Le marais glougloute paisiblement. Josiane te fait coucou depuis sa cabane. "+
+    "Son chat t'ignore avec talent.",[
+    {label:"⚔ Provoquer un blob sauvage", sub:"XP et or à gagner", fn:function(){
+      startCombat("blob", goMap); }},
+    {label:"🗺 Retour à la carte", fn:goMap}
+  ], true);
+}
+function padFail(t){
+  S.hp=Math.max(1,S.hp-3); hud(); sndOuch();
+  say("❌ "+t+" (-3 PV)\n\nTu retournes au bord, dégoulinant de vase.",
+    [{label:"▶ Réessayer la traversée", fn:goSwamp}]);
+}
+
+/* ================== GROTTE AUX ÉCHOS ================== */
+function goCave(){
+  setScene(SPR.cave,{sky:"#08080f"});
+  if(!S.flags.c_troll){
+    setScene(SPR.troll,{sky:"#08080f", ground:"#3a3a4a"});
+    say("🦇 GROTTE AUX ÉCHOS... chos... chos...\n\nUn TROLL énorme bloque le passage. Il parle "+
+      "uniquement en écho, c'est très pénible pour discuter.\n\n« POUR PASSER... asser... asser... "+
+      "RÉPONDS... onds... onds...\n\nSi je crie BANANE dans la grotte, que répond l'écho ? »",[
+      {label:"« PATATE ! »", fn:function(){ trollFail("« PATATE ?... atate ?... » Le troll est tellement "+
+        "surpris qu'il crie très fort. Tes oreilles sifflent !"); }},
+      {label:"« BANANE... anane... ane ! »", fn:function(){ S.flags.c_troll=true; gainXp(6);
+        say("« CORRECT... orrect... orrect ! » Le troll s'écarte, très ému. « PERSONNE NE M'ÉCOUTE "+
+          "JAMAIS... amais... amais... » +6 XP !"+flushQueue(),
+          [{label:"▶ S'enfoncer dans la grotte", fn:goCave}]); }},
+      {label:"« Rien, l'écho boude »", fn:function(){ trollFail("« L'ÉCHO NE BOUDE JAMAIS... amais ! "+
+        "C'EST MON MEILLEUR AMI... ami ! » Le troll vexé tape du pied, le plafond tremble !"); }}
+    ]);
+    return;
+  }
+  if(!S.flags.c_bat){
+    startCombat("bat", function(){ S.flags.c_bat=true; goCave(); });
+    return;
+  }
+  if(!S.flags.c_chest){
+    setScene(SPR.chest,{sky:"#08080f", ground:"#3a3a4a"});
+    say("Au fond de la grotte, un vieux COFFRE couvert de poussière ! Dessus, une étiquette : "+
+      "« Ne pas ouvrir. Sauf si héros. Ou très curieux. »",[
+      {label:"🗝 Ouvrir le coffre !", fn:function(){ S.flags.c_chest=true;
+        S.inv.cle=true; S.gold+=25; sndWin(); gainXp(8); hud();
+        say("✨ TRÉSOR ! Tu trouves :\n\n🗝 LA CLÉ DE LAVE ! (elle est tiède et ronronne presque)\n"+
+          "⛃ 25 pièces d'or !\n+8 XP !\n\nLa porte du volcan n'attend plus que toi... et un bon bouclier."
+          +flushQueue(),
+          [{label:"🗺 Retour à la carte", fn:goMap}]); }}
+    ]);
+    return;
+  }
+  say("🦇 La grotte est vide... vide... vide... Le troll te fait signe de la main. "+
+    "Écholine dort au plafond en ronflant très fort (CUIII-pchhh).",[
+    {label:"⚔ Réveiller une chauve-souris", sub:"XP et or à gagner (c'est mal, mais bon)", fn:function(){
+      startCombat("bat", goMap); }},
+    {label:"🗺 Retour à la carte", fn:goMap}
+  ], true);
+}
+function trollFail(t){
+  S.hp=Math.max(1,S.hp-2); hud(); sndOuch();
+  say("❌ "+t+" (-2 PV)\n\n« ENCORE UN ESSAI... essai... essai ! »",
+    [{label:"▶ Réessayer", fn:goCave}]);
+}
+
+/* ================== TOUR DE BARNABÉ ================== */
+function goTower(){
+  setScene(SPR.wizard,{sky:"#0d1030"});
+  if(!S.flags.t_wand){
+    say("🧙 TOUR DU MAGICIEN BARNABÉ\n\nUn magicien à longue barbe tourne en rond en marmonnant. "+
+      "Son chapeau clignote (mauvais signe).\n\n« Catastrophe ! CATASTROPHE ! J'ai perdu ma baguette "+
+      "magique ! Sans elle, impossible de faire ma magie, mon thé, ou mes lacets ! Aide-moi à la "+
+      "retrouver, jeune... euh... comment tu t'appelles déjà ? Bref ! CHERCHE ! »\n\nOù cherches-tu ?",[
+      {label:"🌸 Dans le pot de fleurs", fn:function(){ wandFail("Tu trouves : un vieux sandwich, une carte "+
+        "au trésor périmée et un mulot qui te regarde méchamment. Pas de baguette."); }},
+      {label:"👘 Dans sa manche gauche", fn:function(){ S.flags.t_wand=true;
+        S.maxMana=3; S.mana=3; S.gold+=10; sndMagic(); gainXp(8); hud();
+        say("Tu tires sur sa manche et... TADAM ! La baguette était coincée dedans depuis MARDI !\n\n"+
+          "« Ooooh. Voilà pourquoi mon bras faisait des étincelles quand j'éternuais. »\n\n"+
+          "Pour te remercier, Barnabé t'apprend le sort ZAP ÉTINCELANT ! (✨ 3 étincelles, "+
+          "rechargées à l'auberge ou en gagnant un niveau)\nIl ajoute 10 pièces d'or « pour le "+
+          "dérangement ». +8 XP !"+flushQueue(),
+          [{label:"🗺 Retour à la carte", fn:goMap}]); }},
+      {label:"🐱 Sous le chapeau du chat", fn:function(){ wandFail("Le chat n'a PAS de chapeau. Il est "+
+        "extrêmement offensé par ta question et quitte la pièce."); }}
+    ]);
+    return;
+  }
+  say("🧙 Barnabé fait léviter sa théière avec fierté. « Regarde ! Je re-magifie ! » "+
+    "La théière lui échappe et se renverse sur son chapeau. « ...Presque. »",[
+    {label:"🗺 Retour à la carte", fn:goMap}
+  ], true);
+}
+function wandFail(t){
+  say("❌ "+t+"\n\n« Cherche encore, voyons ! Elle ne s'est pas envolée ! ...Quoique. »",
+    [{label:"▶ Chercher ailleurs", fn:goTower}]);
+}
+
+/* ================== VOLCAN DE GRUMPF ================== */
+function goVolcano(){
+  setScene(SPR.volcano,{sky:"#1a0505", noStars:true});
+  if(!S.flags.v_lizard){
+    say("🌋 VOLCAN DE GRUMPF\n\nLa Clé de Lave vibre dans ta poche. La porte magique s'ouvre dans "+
+      "un grondement : GRRRRONK.\n\nIl fait CHAUD. Très chaud. Heureusement, ton Bouclier "+
+      "Anti-Flammes fait aussi éventail.\n\nMais quelqu'un garde le passage...",[
+      {label:"▶ Avancer", fn:function(){ startCombat("lizard", function(){
+        S.flags.v_lizard=true; goVolcano(); }); }},
+      {label:"🗺 Reculer (retour carte)", fn:goMap}
+    ]);
+    return;
+  }
+  say("🌋 Un escalier de pierre descend vers le cœur du volcan. La lave bouillonne. "+
+    "Une voix ÉNORME grogne quelque part en dessous :\n\n« ...ET EN PLUS ELLE ME GRATTE, CETTE "+
+    "COURONNE ! GRRRR ! »\n\nC'est le moment, "+S.name+". Prêt(e) ?",[
+    {label:"🐉 AFFRONTER GRUMPF !", fn:function(){ startCombat("dragon", theEnd); }},
+    {label:"🛏 Pas encore... (retour carte)", sub:"Un petit tour à l'auberge d'abord ?", fn:goMap}
+  ], true);
+}
+
+/* ================== FIN ================== */
+function theEnd(){
+  setScene(SPR.crown,{sky:"#0d1030"});
+  sndWin();
+  say("👑 Tu ramasses la COURONNE DU ROI ! (Elle est un peu tiède et sent légèrement le dragon.)",
+    [{label:"🏘 Retourner au village en héros", fn:function(){
+      setScene(SPR.king,{sky:"#0d1030"});
+      say("Le village entier t'acclame ! Le roi Bouton III jette son chapeau en papier dans la "+
+        "fontaine et remet sa couronne. Elle lui va TRÈS bien (il a un peu pleuré).\n\n"+
+        "« "+S.name.toUpperCase()+", HÉROS DE BRINDILLE ! Que la fête commence ! Tarte à la "+
+        "framboise POUR TOUT LE MONDE ! »\n\nAu loin, sur son volcan, Grumpf regarde la fête... "+
+        "Le roi lui enverra une part de tarte. Et une invitation pour la prochaine fois. "+
+        "Même les dragons ronchons méritent un dessert.\n\n"+
+        "═══════ ✦ FIN ✦ ═══════\n\n"+
+        "🏅 "+S.name+" — Niveau "+S.lvl+" — "+S.xp+" XP — "+S.gold+" pièces d'or"+
+        (S.inv.chapeau ? "\n🎩 Succès secret débloqué : « Héros avec du style »" : ""),
+        [{label:"🔁 Rejouer l'aventure", fn:function(){ location.reload(); }}]);
+    }}]);
+}
+
+/* ================== INTRO ================== */
+function titleScreen(){
+  setScene(SPR.dragon,{sky:"#1a0f2a", noStars:false});
+  const row=$("nameRow"); row.style.display="flex";
+  const inp=$("nameInput"); inp.value="";
+  setTimeout(function(){ inp.focus(); },300);
+  function start(){
+    let n=inp.value.trim().slice(0,16);
+    if(!n) n="Chevalier Mystère";
+    S=newState(); S.name=n; row.style.display="none"; hud();
+    setScene(SPR.hero,{sky:"#0d1030"});
+    say("Bienvenue, "+n.toUpperCase()+" !\n\nTu pars avec ton épée en bois (aïe), 15 pièces d'or "+
+      "et une potion de fraise. Ta quête : récupérer la COURONNE volée par le dragon Grumpf !\n\n"+
+      "💡 Conseils de héros :\n• Explore les lieux pour gagner XP et or.\n• La RUSE fait très mal "+
+      "aux monstres... si tu réponds juste !\n• L'auberge du village soigne tout (5 or).\n"+
+      "• Si tu tombes K.O., tu te réveilles au village : rien n'est jamais perdu !",
+      [{label:"🗺 Ouvrir la carte du royaume !", fn:goMap}]);
+  }
+  inp.onkeydown=function(e){ if(e.key==="Enter") start(); };
+  say("Il était une fois le paisible royaume de BRINDILLE...\n\nJusqu'au jour où le dragon "+
+    "GRUMPF vola la couronne du roi ! (Pendant sa sieste. Pas très fair-play.)\n\n"+
+    "Un héros doit se lever. Ce héros... c'est TOI !\n\nQuel est ton nom, futur héros ?",
+    [{label:"⚔ COMMENCER L'AVENTURE !", fn:start}]);
+}
+window.addEventListener("DOMContentLoaded", titleScreen);
+
+</script>
+</body>
+</html>
